@@ -2,7 +2,7 @@ using UnityEngine;
 public class Bullet : MonoBehaviour
 {
     [SerializeField] private Rigidbody rb;
-    [SerializeField, Range(15, 30)] private float speed;
+    [SerializeField, Range(20, 50)] private float speed;
     [SerializeField, Range(0, 4)] private float lifeTime;
     private DamageInfo _damageInfo;
 

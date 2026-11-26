@@ -73,12 +73,12 @@ public class FPSManager : MonoBehaviour
 
     private Color GetFPSColor(float fps)
     {
-        if (fps >= gameTargetFPS / 1.05f)
+        if (fps >= 58f)
         {
             return goodColor;
         }
 
-        if (fps >= gameTargetFPS / 1.3f)
+        if (fps >= 30f)
         {
             return warningColor;
         }

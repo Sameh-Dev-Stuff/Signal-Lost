@@ -1,8 +1,5 @@
 using System;
 using UnityEngine;
-using NaughtyAttributes;
-using UnityEngine.Serialization;
-using Random = UnityEngine.Random;
 
 public class PlayerAttack : MonoBehaviour
 {
@@ -20,58 +17,23 @@ public class PlayerAttack : MonoBehaviour
     [SerializeField] private FireMode currentFireMode; 
     private bool _isShooting;
     private bool _isReloading;
+    public Inventory Inventory {get; private set;}
+    
+    #region State Queries
 
-    [Serializable]
-    private class AmmoContainer
-    {
-        public int magazineCount = 3;            // Number of magazines
-        public int maxMagazineAmmoCount = 12;   // Maximum ammo per magazine
-        public int currentMagazineAmmo = 12;   // Current ammo in the magazine
-        public float damage = 1;              // Damage per shot
-    }
+    public bool HasAmmo() => Inventory.HasAmmo(currentFireMode);
     
-    private AmmoContainer CurrentContainer
-    {
-        get
-        {
-            // Returns the ammo container for the current fire mode.
-            // Each fire mode has its own magazine count, ammo count, and damage.
-            switch (currentFireMode)
-            {
-                case FireMode.Single:
-                {
-                    return singleAmmoContainer;
-                }
-                case FireMode.Burst:
-                {
-                    return burstAmmoContainer;
-                }
-                case FireMode.FullAuto:
-                {
-                    return fullAutoAmmoContainer;
-                }
-                default:
-                {
-                    return singleAmmoContainer;
-                }
-            }
-        }
-    }
+    private bool CanReload() => Inventory.CanReload(currentFireMode, _isShooting);
     
-    public bool HasAmmo() => CurrentContainer.currentMagazineAmmo > 0;
+    public bool IsReloading() => _isReloading;  // This is just for returning correct data for PlayerAnimation class
     
-    // This is just for returning correct data for PlayerAnimation class
-    public float CurrentFireMode() => (float)currentFireMode;
-    
-    public bool IsReloading() => _isReloading;
-    
-    private bool CanReload() => CurrentContainer.magazineCount > 0 && CurrentContainer.currentMagazineAmmo < CurrentContainer.maxMagazineAmmoCount && _isShooting == false;
+    public float CurrentFireMode() => (float)currentFireMode;   // This is just for returning correct data for PlayerAnimation class
 
-    private void Start()
+    #endregion
+    
+    private void Awake()
     {
-        singleAmmoContainer.currentMagazineAmmo = singleAmmoContainer.maxMagazineAmmoCount;
-        burstAmmoContainer.currentMagazineAmmo = burstAmmoContainer.maxMagazineAmmoCount;
-        fullAutoAmmoContainer.currentMagazineAmmo = fullAutoAmmoContainer.maxMagazineAmmoCount;
+        Inventory = new Inventory(singleAmmoContainer, burstAmmoContainer, fullAutoAmmoContainer); // Creating Inventory
     }
 
     private void Update()
@@ -82,8 +44,7 @@ public class PlayerAttack : MonoBehaviour
         {
             _isShooting = true;
         }
-        // Automatically start reloading when the magazine is empty.
-        else if (CanReload() && !HasAmmo())
+        else if (CanReload() && !HasAmmo()) // Automatically start reloading when the magazine is empty.
         {
             _isReloading = true;
         }
@@ -97,8 +58,13 @@ public class PlayerAttack : MonoBehaviour
         }
     }
 
-    // Fire() function just run on attack animation event
-    private void Fire()
+    #region Animation Events Function
+    
+    // Reload() function just run on attack animation events
+    private void Reload() => Inventory.Reload(currentFireMode);   
+  
+    
+    private void Fire()  // Fire() function just run on attack animation event
     {
         if (HasAmmo()) // Was true 
         {
@@ -106,42 +72,14 @@ public class PlayerAttack : MonoBehaviour
             
             Bullet spawnedBullet = Instantiate(bullet, firePoint.position, firePoint.rotation);
             
-            spawnedBullet.SetDamageInfo(CurrentContainer.damage, transform);
+            spawnedBullet.SetDamageInfo(Inventory.GetContainer(currentFireMode).damage, transform);
 
-            CurrentContainer.currentMagazineAmmo--;
-        }
-    }
-    
-    // Reload() function just run on attack animation event
-    private void Reload()
-    {
-        CurrentContainer.magazineCount--;
-        CurrentContainer.currentMagazineAmmo = CurrentContainer.maxMagazineAmmoCount;
-    }
-
-    // Ammo pickup logic
-    public void AddReserveAmmo(int magazineCount, FireMode fireMode)
-    {
-        switch (fireMode)
-        {
-            case FireMode.Single:
-            {
-                singleAmmoContainer.magazineCount += magazineCount;
-                break;
-            }
-            case FireMode.Burst:
-            {
-                burstAmmoContainer.magazineCount += magazineCount;
-                break;
-            }
-            case FireMode.FullAuto:
-            {
-                fullAutoAmmoContainer.magazineCount += magazineCount;
-                break;
-            }
+            Inventory.UseBullet(currentFireMode);
         }
     } 
     
-    public void IsShootingFalse() => _isShooting = false;    // IsShootingFalse() function just run on attack animation event
-    public void IsReloadFalse() => _isReloading = false;    // IsReloadFalse() function just run on reload animation event
+    public void IsShootingFalse() => _isShooting = false;    // IsShootingFalse() function just run on attack animation events
+    public void IsReloadFalse() => _isReloading = false;    // IsReloadFalse() function just run on reload animation events
+    
+    #endregion
 } 

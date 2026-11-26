@@ -1,7 +1,7 @@
 using UnityEngine;
 using NaughtyAttributes;
 
-public class PlayerMovement : MonoBehaviour
+public class PlayerController : MonoBehaviour
 {
     [SerializeField, BoxGroup("References"), Required] private Rigidbody rb;
     [SerializeField, BoxGroup("References"), Required] private InputManager input;
@@ -16,7 +16,7 @@ public class PlayerMovement : MonoBehaviour
     private bool _isGamepadAiming;
     private Vector2 _lastMousePosition;
     private float _speed;
-    
+
     private void Start()
     {
         if (!rb) rb = GetComponent<Rigidbody>();

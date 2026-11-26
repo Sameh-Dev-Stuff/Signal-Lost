@@ -18,6 +18,8 @@ public class EnemyController : MonoBehaviour
     [SerializeField] private float rotationSpeed = 10f;
     [SerializeField] private LayerMask playerMask;
 
+    private Collider[] detectionResult = new Collider[5];
+
     private float _pathUpdateTimer;
 
     private void Awake()
@@ -47,9 +49,9 @@ public class EnemyController : MonoBehaviour
         // Player Detection
         if (!playerTarget)
         {
-            Collider[] detectionResult = Physics.OverlapSphere(transform.position, detectionRadius, playerMask);
+            int resultCount = Physics.OverlapSphereNonAlloc(transform.position, detectionRadius, detectionResult, playerMask);
 
-            if (detectionResult.Length > 0)
+            if (resultCount > 0)
             {
                 playerTarget = detectionResult[0].transform;
             }

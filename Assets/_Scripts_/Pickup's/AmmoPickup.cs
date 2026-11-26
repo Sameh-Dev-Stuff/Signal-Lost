@@ -1,7 +1,5 @@
-using System;
 using UnityEngine;
 using NaughtyAttributes;
-using UnityEngine.Serialization;
 
 public class AmmoPickup : MonoBehaviour
 {
@@ -17,7 +15,7 @@ public class AmmoPickup : MonoBehaviour
 
         PlayerAttack player = other.gameObject.GetComponent<PlayerAttack>();
         
-        player.AddReserveAmmo(ammo,fireMode);
+        player.Inventory.AddReserveAmmo(ammo,fireMode);
         Destroy(gameObject);
     }
 }

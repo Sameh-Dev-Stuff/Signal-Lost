@@ -3,11 +3,11 @@ using UnityEngine;
 
 public class PlayerAttack : MonoBehaviour
 {
-    [Header("References")]
+    [Header("Elements")]
     [SerializeField] private Animator animator;
     [SerializeField] private Transform firePoint;
     [SerializeField] private Bullet bullet;
-    [SerializeField] private InputManager input;
+    private InputManager _inputs;
 
     [Header("Ammo & Magazine Settings")]
     [SerializeField] private float damage;
@@ -36,11 +36,16 @@ public class PlayerAttack : MonoBehaviour
         Inventory = new Inventory(singleAmmoContainer, burstAmmoContainer, fullAutoAmmoContainer); // Creating Inventory
     }
 
+    private void Start()
+    {
+        _inputs = InputManager.Instance;
+    }
+
     private void Update()
     {
         // Check if the player is trying to shoot and has ammo.
         // _isShooting is used to prevent reloading while the player is shooting.
-        if (input.AttackInputIsPressed() && HasAmmo())
+        if (_inputs.AttackInputIsPressed() && HasAmmo())
         {
             _isShooting = true;
         }
@@ -52,7 +57,7 @@ public class PlayerAttack : MonoBehaviour
         // Start reloading when the player manually presses the reload button.
         // CanReload() makes sure there is a magazine available and the current
         // magazine is not already full.
-        if (CanReload() && input.ReloadInput())
+        if (CanReload() && _inputs.ReloadInput())
         {
             _isReloading = true;
         }

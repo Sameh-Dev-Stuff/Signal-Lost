@@ -8,26 +8,20 @@ namespace SceneSwitcher
     {
         static readonly string PrefsKey = "SceneSwitcher.SavedScenes." + PlayerSettings.productGUID;
 
+        // The list keeps the order the user added scenes in.
+        // The set is only for fast "is it already saved?" checks.
         static List<string> guids;
-
-        static List<string> Guids
-        {
-            get
-            {
-                if (guids == null)
-                    Load();
-
-                return guids;
-            }
-        }
+        static HashSet<string> guidSet;
 
         // Scenes that were deleted or moved out of the project are skipped here,
         // but their GUID stays saved, so they come back if the file comes back.
         public static List<string> GetPaths()
         {
-            var paths = new List<string>();
+            EnsureLoaded();
 
-            foreach (string guid in Guids)
+            var paths = new List<string>(guids.Count);
+
+            foreach (string guid in guids)
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
 
@@ -42,16 +36,18 @@ namespace SceneSwitcher
 
         public static void AddMany(IEnumerable<string> paths)
         {
+            EnsureLoaded();
+
             bool changed = false;
 
             foreach (string path in paths)
             {
                 string guid = AssetDatabase.AssetPathToGUID(path);
 
-                if (string.IsNullOrEmpty(guid) || Guids.Contains(guid))
+                if (string.IsNullOrEmpty(guid) || !guidSet.Add(guid))
                     continue;
 
-                Guids.Add(guid);
+                guids.Add(guid);
                 changed = true;
             }
 
@@ -61,25 +57,47 @@ namespace SceneSwitcher
 
         public static void Remove(string path)
         {
-            if (Guids.Remove(AssetDatabase.AssetPathToGUID(path)))
-                Save();
+            EnsureLoaded();
+
+            string guid = AssetDatabase.AssetPathToGUID(path);
+
+            if (!guidSet.Remove(guid))
+                return;
+
+            guids.Remove(guid);
+            Save();
         }
 
         public static void Clear()
         {
-            Guids.Clear();
+            EnsureLoaded();
+
+            guids.Clear();
+            guidSet.Clear();
             Save();
         }
 
-        static void Load()
+        static void EnsureLoaded()
         {
+            if (guids != null)
+                return;
+
+            guids = new List<string>();
+            guidSet = new HashSet<string>();
+
             string text = EditorPrefs.GetString(PrefsKey, "");
-            guids = new List<string>(text.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
+
+            // The set also removes duplicates if the saved text ever contains any.
+            foreach (string guid in text.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (guidSet.Add(guid))
+                    guids.Add(guid);
+            }
         }
 
         static void Save()
         {
-            EditorPrefs.SetString(PrefsKey, string.Join(",", Guids));
+            EditorPrefs.SetString(PrefsKey, string.Join(",", guids));
         }
     }
 }

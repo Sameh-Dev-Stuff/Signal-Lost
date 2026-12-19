@@ -4,17 +4,17 @@ namespace PlayModeController
 {
     public static class PlayModeSettingsService
     {
-        public static bool IsDomainReloadOn => IsReloadOn(EnterPlayModeOptions.DisableDomainReload);
-        public static bool IsSceneReloadOn => IsReloadOn(EnterPlayModeOptions.DisableSceneReload);
+        const EnterPlayModeOptions DomainFlag = EnterPlayModeOptions.DisableDomainReload;
+        const EnterPlayModeOptions SceneFlag = EnterPlayModeOptions.DisableSceneReload;
 
-        public static void SetDomainReload(bool on) => SetReload(EnterPlayModeOptions.DisableDomainReload, on);
-        public static void SetSceneReload(bool on) => SetReload(EnterPlayModeOptions.DisableSceneReload, on);
+        public static bool IsDomainReloadOn => IsReloadOn(DomainFlag);
+        public static bool IsSceneReloadOn => IsReloadOn(SceneFlag);
 
-        public static void SetBoth(bool on)
-        {
-            SetDomainReload(on);
-            SetSceneReload(on);
-        }
+        public static void SetDomainReload(bool on) => SetReload(DomainFlag, on);
+        public static void SetSceneReload(bool on) => SetReload(SceneFlag, on);
+
+        // Both flags are changed in one write, so the settings are saved once, not twice.
+        public static void SetBoth(bool on) => SetReload(DomainFlag | SceneFlag, on);
 
         static bool IsReloadOn(EnterPlayModeOptions disableFlag)
         {
@@ -24,20 +24,23 @@ namespace PlayModeController
             return (EditorSettings.enterPlayModeOptions & disableFlag) == 0;
         }
 
-        static void SetReload(EnterPlayModeOptions disableFlag, bool on)
+        // "disableFlags" can be one flag or several. "on" means reloading stays ON,
+        // so the matching "Disable..." flags are cleared. "off" sets them.
+        static void SetReload(EnterPlayModeOptions disableFlags, bool on)
         {
-            var options = EditorSettings.enterPlayModeOptionsEnabled
+            bool enabled = EditorSettings.enterPlayModeOptionsEnabled;
+
+            var current = enabled
                 ? EditorSettings.enterPlayModeOptions
                 : EnterPlayModeOptions.None;
 
-            if (on)
-                options &= ~disableFlag;
-            else
-                options |= disableFlag;
+            var options = on ? current & ~disableFlags : current | disableFlags;
 
-            EditorSettings.enterPlayModeOptions = options;
+            // Do not touch the settings asset when nothing changed.
+            if (!enabled || options != current)
+                EditorSettings.enterPlayModeOptions = options;
 
-            if (!on)
+            if (!on && !enabled)
                 EditorSettings.enterPlayModeOptionsEnabled = true;
         }
     }

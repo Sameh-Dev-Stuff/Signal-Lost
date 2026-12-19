@@ -10,6 +10,15 @@ namespace SceneSwitcher
     {
         enum Mode { Saved, Search }
 
+        // Text and tooltips of one scene, built once instead of on every repaint.
+        class RowInfo
+        {
+            public string Name;
+            public string Folder;
+            public GUIContent NameContent;    // scene name + path as tooltip
+            public GUIContent TooltipContent; // no text, only the path as tooltip
+        }
+
         const float WindowWidth = 320f;
         const float Padding = 8f;
         const float Gap = 4f;
@@ -19,7 +28,8 @@ namespace SceneSwitcher
         const float FieldHeight = 20f;
         const float FooterHeight = 24f;
         const float HintHeight = 16f;
-        const float SmallButtonWidth = 28f;
+        const float SmallButtonWidth = 28f;  // header buttons
+        const float RowButtonWidth = 24f;    // buttons at the end of a scene row
         const float ScrollbarWidth = 14f;
         const float SavedRowHeight = 24f;
         const float SearchRowHeight = 36f;
@@ -30,11 +40,23 @@ namespace SceneSwitcher
 
         static readonly Color CurrentColor = new Color(0.4f, 0.7f, 1f);
         static readonly Color StartColor = new Color(0.35f, 0.8f, 0.4f);
+        static readonly Color LoadedColor = new Color(1f, 0.72f, 0.35f);
 
-        readonly List<string> allPaths;
+        static readonly Color BadgeAddColor = new Color(0.45f, 0.95f, 0.55f);
+        static readonly Color BadgeRemoveColor = new Color(0.15f, 0.1f, 0.05f);
+        static readonly Color BadgeOutlineColor = new Color(0f, 0f, 0f, 0.6f);
+
+        readonly IReadOnlyList<string> allPaths;
         readonly List<string> searchResults = new List<string>();
+        readonly Dictionary<string, RowInfo> infoCache = new Dictionary<string, RowInfo>();
+        readonly HashSet<string> loadedPaths = new HashSet<string>();
+        readonly Action<Rect, string> drawSavedRowAction;
+        readonly Action<Rect, string> drawSearchRowAction;
+
         List<string> savedPaths;
         HashSet<string> savedSet;
+        string savedTitle;
+        string searchHint;
 
         Mode mode = Mode.Saved;
         string searchText = "";
@@ -48,17 +70,26 @@ namespace SceneSwitcher
 
         GUIStyle titleStyle;
         GUIStyle nameButtonStyle;
+        GUIStyle removeButtonStyle;
         GUIStyle rowLabelStyle;
         GUIStyle pathStyle;
         GUIStyle emptyStyle;
+        Texture sceneIcon;
         GUIContent searchContent;
         GUIContent backContent;
+        GUIContent loadContent;
+        GUIContent unloadContent;
         GUIContent playContent;
         GUIContent removeContent;
 
         public SceneSwitcherPopup()
         {
             allPaths = SceneSwitcherService.GetAllScenePaths();
+
+            // Created once, so drawing does not create a new delegate every time.
+            drawSavedRowAction = DrawSavedRow;
+            drawSearchRowAction = DrawSearchRow;
+
             ReloadSaved();
         }
 
@@ -128,11 +159,12 @@ namespace SceneSwitcher
         {
             currentScenePath = SceneSwitcherService.GetCurrentScenePath();
             startScenePath = SceneSwitcherService.GetStartScenePath();
+            SceneSwitcherService.CollectLoadedScenePaths(loadedPaths);
 
             var titleRect = new Rect(x, y, width - SmallButtonWidth - Gap, HeaderHeight);
             var searchRect = new Rect(x + width - SmallButtonWidth, y, SmallButtonWidth, HeaderHeight);
 
-            GUI.Label(titleRect, $"Scenes ({savedPaths.Count})", titleStyle);
+            GUI.Label(titleRect, savedTitle, titleStyle);
 
             if (GUI.Button(searchRect, searchContent))
                 pendingAction = EnterSearchMode;
@@ -145,32 +177,57 @@ namespace SceneSwitcher
             if (savedPaths.Count == 0)
                 GUI.Label(listRect, "No scenes yet.\nPress the search button to add some.", emptyStyle);
             else
-                DrawScrollList(listRect, savedPaths, SavedRowHeight, ref savedScroll, DrawSavedRow);
+                DrawScrollList(listRect, savedPaths, SavedRowHeight, ref savedScroll, drawSavedRowAction);
 
             y += listHeight + SectionGap;
 
             DrawFooter(new Rect(x, y, width, FooterHeight));
         }
 
+        // Row layout:  [ scene name ........ ] [additive] [play from] [x]
         void DrawSavedRow(Rect rowRect, string path)
         {
-            float buttonsWidth = (SmallButtonWidth + Gap) * 2f;
+            RowInfo info = GetInfo(path);
+
+            float buttonsWidth = (RowButtonWidth + Gap) * 3f;
             var nameRect = new Rect(rowRect.x, rowRect.y, rowRect.width - buttonsWidth, rowRect.height);
-            var startRect = new Rect(nameRect.xMax + Gap, rowRect.y, SmallButtonWidth, rowRect.height);
-            var removeRect = new Rect(startRect.xMax + Gap, rowRect.y, SmallButtonWidth, rowRect.height);
+            var additiveRect = new Rect(nameRect.xMax + Gap, rowRect.y, RowButtonWidth, rowRect.height);
+            var startRect = new Rect(additiveRect.xMax + Gap, rowRect.y, RowButtonWidth, rowRect.height);
+            var removeRect = new Rect(startRect.xMax + Gap, rowRect.y, RowButtonWidth, rowRect.height);
+
+            bool isPlaying = EditorApplication.isPlayingOrWillChangePlaymode;
+            bool isCurrent = path == currentScenePath;
+            bool isAdditive = !isCurrent && loadedPaths.Contains(path);
 
             Color oldColor = GUI.backgroundColor;
 
-            GUI.backgroundColor = path == currentScenePath ? CurrentColor : oldColor;
+            // Scene name: switch to this scene (replaces the open scenes).
+            GUI.backgroundColor = isCurrent ? CurrentColor : oldColor;
 
-            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+            using (new EditorGUI.DisabledScope(isPlaying))
             {
-                var label = new GUIContent(Path.GetFileNameWithoutExtension(path), path);
-
-                if (GUI.Button(nameRect, label, nameButtonStyle))
+                if (GUI.Button(nameRect, info.NameContent, nameButtonStyle))
                     pendingAction = () => SwitchToScene(path);
             }
 
+            // Additive load: add this scene to the current one. Click again to unload it.
+            // Not available for the active scene itself, it is already open.
+            GUI.backgroundColor = isAdditive ? LoadedColor : oldColor;
+
+            using (new EditorGUI.DisabledScope(isPlaying || isCurrent))
+            {
+                if (GUI.Button(additiveRect, isAdditive ? unloadContent : loadContent))
+                {
+                    if (isAdditive)
+                        pendingAction = () => UnloadAdditive(path);
+                    else
+                        pendingAction = () => LoadAdditive(path);
+                }
+
+                DrawAdditiveIcon(additiveRect, isAdditive);
+            }
+
+            // Play from this scene.
             GUI.backgroundColor = path == startScenePath ? StartColor : oldColor;
 
             if (GUI.Button(startRect, playContent))
@@ -178,8 +235,47 @@ namespace SceneSwitcher
 
             GUI.backgroundColor = oldColor;
 
-            if (GUI.Button(removeRect, removeContent))
+            // Remove from my list.
+            if (GUI.Button(removeRect, removeContent, removeButtonStyle))
                 pendingAction = () => RemoveScene(path);
+        }
+
+        // A small scene icon with a "+" badge in the corner.
+        // When the scene is already loaded, the badge becomes a "-" (click = unload).
+        void DrawAdditiveIcon(Rect button, bool loaded)
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+
+            // Disabled controls are drawn faded, so the icon is faded too.
+            float fade = GUI.enabled ? 1f : 0.4f;
+
+            if (sceneIcon != null)
+            {
+                Color oldGuiColor = GUI.color;
+                GUI.color = new Color(1f, 1f, 1f, fade);
+                GUI.DrawTexture(new Rect(button.x + 3f, button.y + 6f, 14f, 14f), sceneIcon, ScaleMode.ScaleToFit);
+                GUI.color = oldGuiColor;
+            }
+
+            float cx = Mathf.Round(button.xMax - 7f);
+            float cy = Mathf.Round(button.y + 7f);
+
+            Color outline = BadgeOutlineColor;
+            outline.a *= fade;
+
+            Color glyph = loaded ? BadgeRemoveColor : BadgeAddColor;
+            glyph.a = fade;
+
+            // Dark outline first, so the badge is readable on any icon color.
+            EditorGUI.DrawRect(new Rect(cx - 4f, cy - 2f, 8f, 4f), outline);
+            if (!loaded)
+                EditorGUI.DrawRect(new Rect(cx - 2f, cy - 4f, 4f, 8f), outline);
+
+            // The "-" (flat bar) is always there, the vertical bar makes it a "+".
+            EditorGUI.DrawRect(new Rect(cx - 3f, cy - 1f, 6f, 2f), glyph);
+            if (!loaded)
+                EditorGUI.DrawRect(new Rect(cx - 1f, cy - 3f, 2f, 6f), glyph);
         }
 
         void DrawFooter(Rect rect)
@@ -233,26 +329,26 @@ namespace SceneSwitcher
             if (searchResults.Count == 0)
                 GUI.Label(listRect, GetEmptySearchMessage(), emptyStyle);
             else
-                DrawScrollList(listRect, searchResults, SearchRowHeight, ref searchScroll, DrawSearchRow);
+                DrawScrollList(listRect, searchResults, SearchRowHeight, ref searchScroll, drawSearchRowAction);
 
             y += listHeight + SectionGap;
 
-            GUI.Label(new Rect(x, y, width, HintHeight),
-                      $"{searchResults.Count} found  -  click a scene to add it",
-                      EditorStyles.miniLabel);
+            GUI.Label(new Rect(x, y, width, HintHeight), searchHint, EditorStyles.miniLabel);
         }
 
         void DrawSearchRow(Rect rowRect, string path)
         {
+            RowInfo info = GetInfo(path);
+
             // The button is the background. The two labels are drawn on top of it.
-            if (GUI.Button(rowRect, new GUIContent("", path)))
+            if (GUI.Button(rowRect, info.TooltipContent))
                 pendingAction = () => AddScene(path);
 
             var nameRect = new Rect(rowRect.x + 8f, rowRect.y + 3f, rowRect.width - 16f, 16f);
             var pathRect = new Rect(rowRect.x + 8f, rowRect.y + 19f, rowRect.width - 16f, 14f);
 
-            GUI.Label(nameRect, Path.GetFileNameWithoutExtension(path), rowLabelStyle);
-            GUI.Label(pathRect, Path.GetDirectoryName(path).Replace('\\', '/'), pathStyle);
+            GUI.Label(nameRect, info.Name, rowLabelStyle);
+            GUI.Label(pathRect, info.Folder, pathStyle);
         }
 
         string GetEmptySearchMessage()
@@ -349,31 +445,83 @@ namespace SceneSwitcher
             editorWindow.Close();
         }
 
+        // The popup stays open here, so several scenes can be added one after another.
+        // Loading happens after drawing is finished, then the popup is repainted.
+        void LoadAdditive(string path)
+        {
+            EditorWindow window = editorWindow;
+
+            EditorApplication.delayCall += () =>
+            {
+                SceneSwitcherService.OpenSceneAdditive(path);
+
+                if (window != null)
+                    window.Repaint();
+            };
+        }
+
+        void UnloadAdditive(string path)
+        {
+            EditorWindow window = editorWindow;
+
+            EditorApplication.delayCall += () =>
+            {
+                SceneSwitcherService.CloseAdditiveScene(path);
+
+                if (window != null)
+                    window.Repaint();
+            };
+        }
+
         // ---------- Data ----------
 
         void ReloadSaved()
         {
             savedPaths = SavedSceneStore.GetPaths();
             savedSet = new HashSet<string>(savedPaths);
-            RebuildResults();
+            savedTitle = $"Scenes ({savedPaths.Count})";
+
+            // The search results are not rebuilt here. They are only visible in
+            // search mode, and EnterSearchMode builds them fresh.
         }
 
         void RebuildResults()
         {
             searchResults.Clear();
 
-            foreach (string path in allPaths)
+            for (int i = 0; i < allPaths.Count; i++)
             {
+                string path = allPaths[i];
+
                 if (savedSet.Contains(path))
                     continue;
 
-                string sceneName = Path.GetFileNameWithoutExtension(path);
-
-                if (searchText.Length > 0 && sceneName.IndexOf(searchText, StringComparison.OrdinalIgnoreCase) < 0)
+                if (searchText.Length > 0 && GetInfo(path).Name.IndexOf(searchText, StringComparison.OrdinalIgnoreCase) < 0)
                     continue;
 
                 searchResults.Add(path);
             }
+
+            searchHint = $"{searchResults.Count} found  -  click a scene to add it";
+        }
+
+        RowInfo GetInfo(string path)
+        {
+            if (infoCache.TryGetValue(path, out RowInfo info))
+                return info;
+
+            string name = Path.GetFileNameWithoutExtension(path);
+
+            info = new RowInfo
+            {
+                Name = name,
+                Folder = (Path.GetDirectoryName(path) ?? "").Replace('\\', '/'),
+                NameContent = new GUIContent(name, path),
+                TooltipContent = new GUIContent("", path)
+            };
+
+            infoCache[path] = info;
+            return info;
         }
 
         // ---------- Styles and icons ----------
@@ -392,6 +540,14 @@ namespace SceneSwitcher
                 padding = new RectOffset(8, 4, 2, 2)
             };
 
+            removeButtonStyle = new GUIStyle(GUI.skin.button)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 15,
+                fontStyle = FontStyle.Bold,
+                padding = new RectOffset(0, 0, 0, 2)
+            };
+
             rowLabelStyle = new GUIStyle(EditorStyles.label)
             {
                 alignment = TextAnchor.MiddleLeft,
@@ -407,10 +563,17 @@ namespace SceneSwitcher
 
             emptyStyle = new GUIStyle(EditorStyles.centeredGreyMiniLabel) { wordWrap = true };
 
+            sceneIcon = EditorGUIUtility.IconContent("SceneAsset Icon").image;
+
             searchContent = MakeIcon("Search Icon", "Find", "Search all scenes");
             backContent = new GUIContent("<", "Back to my scenes");
             playContent = MakeIcon("PlayButton", ">", "Play from this scene");
-            removeContent = MakeIcon("Toolbar Minus", "-", "Remove from list");
+
+            // The additive icon is drawn by DrawAdditiveIcon, so these only carry the tooltip.
+            loadContent = new GUIContent("", "Load into the current scene (additive)");
+            unloadContent = new GUIContent("", "Unload this scene");
+
+            removeContent = new GUIContent("\u00D7", "Remove from list");
         }
 
         static GUIContent MakeIcon(string iconName, string fallbackText, string tooltip)

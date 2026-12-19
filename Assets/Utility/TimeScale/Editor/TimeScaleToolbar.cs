@@ -25,7 +25,12 @@ namespace TimeScaleController
             switch (state)
             {
                 case PlayModeStateChange.ExitingEditMode:
+                    // The original scale must be saved first, so it can be restored after Play.
                     SessionState.SetFloat(OriginalScaleKey, Time.timeScale);
+
+                    // Applied here, before the game starts, so any game code that sets
+                    // Time.timeScale later (Awake, Start, Update...) is never overwritten.
+                    StartTimeScaleSettings.ApplyIfEnabled();
                     break;
 
                 case PlayModeStateChange.EnteredPlayMode:

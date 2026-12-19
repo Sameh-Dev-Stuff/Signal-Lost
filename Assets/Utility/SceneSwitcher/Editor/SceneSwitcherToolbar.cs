@@ -18,6 +18,10 @@ namespace SceneSwitcher
             EditorSceneManager.sceneSaved += scene => Refresh();
             EditorSceneManager.newSceneCreated += (scene, setup, mode) => Refresh();
             EditorSceneManager.activeSceneChangedInEditMode += (oldScene, newScene) => Refresh();
+
+            // When this event fires the scene may still be counted as open,
+            // so the refresh waits one editor tick.
+            EditorSceneManager.sceneClosed += scene => EditorApplication.delayCall += Refresh;
         }
 
         public static void Refresh()
@@ -29,6 +33,13 @@ namespace SceneSwitcher
         public static MainToolbarElement CreateElement()
         {
             string text = Truncate(SceneSwitcherService.GetCurrentSceneName(), MaxNameLength);
+
+            // Scenes loaded additively next to the active one.
+            int extraScenes = SceneSwitcherService.GetExtraSceneCount();
+
+            if (extraScenes > 0)
+                text += " (+" + extraScenes + ")";
+
             string startPath = SceneSwitcherService.GetStartScenePath();
 
             if (!string.IsNullOrEmpty(startPath))

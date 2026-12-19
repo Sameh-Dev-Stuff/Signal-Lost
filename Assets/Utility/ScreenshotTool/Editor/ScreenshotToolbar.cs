@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.Toolbars;
 using UnityEngine;
@@ -6,25 +7,24 @@ namespace ScreenshotTool
 {
     public static class ScreenshotToolbar
     {
-        const string ButtonPath = "Screenshot Button";
-        const string SettingsPath = "Screenshot Settings";
+        // Same path as the old "Screenshot Button", so it stays where you docked it.
+        const string ElementPath = "Screenshot Button";
 
-        [MainToolbarElement(ButtonPath, defaultDockPosition = MainToolbarDockPosition.Middle)]
-        public static MainToolbarElement CreateButton()
+        // One toolbar element that returns two parts: the main button and a small settings button.
+        // The main toolbar draws them together as one group.
+        [MainToolbarElement(ElementPath, defaultDockPosition = MainToolbarDockPosition.Middle)]
+        public static IEnumerable<MainToolbarElement> CreateElements()
         {
-            var icon = EditorGUIUtility.IconContent("Camera Icon").image as Texture2D;
-            var content = new MainToolbarContent("Screenshot", icon, "Take a screenshot with the current settings");
+            var cameraIcon = EditorGUIUtility.IconContent("Camera Icon").image as Texture2D;
+            var settingsIcon = EditorGUIUtility.IconContent("d_Settings").image as Texture2D;
 
-            return new MainToolbarButton(content, ScreenshotCapture.TakeScreenshot);
-        }
+            yield return new MainToolbarDropdown(
+                new MainToolbarContent("", settingsIcon, "Screenshot settings"),
+                ShowPopup);
 
-        [MainToolbarElement(SettingsPath, defaultDockPosition = MainToolbarDockPosition.Middle)]
-        public static MainToolbarElement CreateSettings()
-        {
-            var icon = EditorGUIUtility.IconContent("d_Settings").image as Texture2D;
-            var content = new MainToolbarContent("", icon, "Screenshot settings");
-
-            return new MainToolbarDropdown(content, ShowPopup);
+            yield return new MainToolbarButton(
+                new MainToolbarContent("Screenshot", cameraIcon, "Take a screenshot with the current settings"),
+                ScreenshotCapture.TakeScreenshot);
         }
 
         static void ShowPopup(Rect buttonRect)

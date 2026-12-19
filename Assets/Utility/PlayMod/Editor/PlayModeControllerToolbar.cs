@@ -4,43 +4,21 @@ using UnityEngine;
 
 namespace PlayModeController
 {
-    [InitializeOnLoad]
     public static class PlayModeControllerToolbar
     {
+        // Keep this id as it is. Unity remembers the button's position in the toolbar by it.
         const string ElementPath = "Play Mode Controller";
 
-        static bool lastDomain = PlayModeSettingsService.IsDomainReloadOn;
-        static bool lastScene = PlayModeSettingsService.IsSceneReloadOn;
+        const string Label = "Play Mode Options";
+        const string Tooltip = "Enter Play Mode Options";
 
-        static PlayModeControllerToolbar()
-        {
-            EditorApplication.update += CheckForChanges;
-        }
-
-        static void CheckForChanges()
-        {
-            bool domain = PlayModeSettingsService.IsDomainReloadOn;
-            bool scene = PlayModeSettingsService.IsSceneReloadOn;
-
-            if (domain == lastDomain && scene == lastScene)
-                return;
-
-            lastDomain = domain;
-            lastScene = scene;
-            MainToolbar.Refresh(ElementPath);
-        }
-
+        // The label never changes, so nothing has to watch the settings
+        // and refresh the toolbar anymore.
         [MainToolbarElement(ElementPath, defaultDockPosition = MainToolbarDockPosition.Middle)]
         public static MainToolbarElement CreateElement()
         {
-            string domain = PlayModeSettingsService.IsDomainReloadOn ? "ON" : "OFF";
-            string scene = PlayModeSettingsService.IsSceneReloadOn ? "ON" : "OFF";
-
             var icon = EditorGUIUtility.IconContent("d_Settings").image as Texture2D;
-            var content = new MainToolbarContent(
-                $"Domain {domain} | Scene {scene}",
-                icon,
-                "Enter Play Mode Options");
+            var content = new MainToolbarContent(Label, icon, Tooltip);
 
             return new MainToolbarDropdown(content, ShowPopup);
         }

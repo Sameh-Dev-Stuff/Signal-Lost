@@ -1,14 +1,16 @@
+using System;
 using UnityEngine;
 using NaughtyAttributes;
 using UnityEngine.Serialization;
 
 public class PlayerAnimation : MonoBehaviour
 {
-    [Header("References")]
+    [Header("Elements")]
     [SerializeField, Required] private Animator animator;
-    [SerializeField, Required] private InputManager input;
     [SerializeField, Required] private PlayerAttack playerAttack;
+    private InputManager _inputs;
 
+    
     [Header("Animation Parameters")]
     [SerializeField, AnimatorParam("animator")]
     private int fireMode;
@@ -28,6 +30,11 @@ public class PlayerAnimation : MonoBehaviour
     [SerializeField, AnimatorParam("animator")]
     private int isReloading;
 
+    private void Start()
+    {
+        _inputs = InputManager.Instance;
+    }
+
     private void Update()
     {
         Animation();
@@ -35,7 +42,7 @@ public class PlayerAnimation : MonoBehaviour
 
     private void Animation()
     {
-        Vector2 moveInput = input.MoveInput();
+        Vector2 moveInput = _inputs.MoveInput();
 
         Vector3 worldMove = new Vector3(moveInput.x, 0f, moveInput.y);
 
@@ -47,9 +54,9 @@ public class PlayerAnimation : MonoBehaviour
         
         animator.SetFloat(yInput, localMove.z);
         
-        animator.SetBool(isRunning, input.SprintInput());
+        animator.SetBool(isRunning, _inputs.SprintInput());
         
-        animator.SetBool(isShooting, input.AttackInputIsPressed() && playerAttack.HasAmmo());
+        animator.SetBool(isShooting, _inputs.AttackInputIsPressed() && playerAttack.HasAmmo());
         
         animator.SetBool(isReloading, playerAttack.IsReloading());
     }

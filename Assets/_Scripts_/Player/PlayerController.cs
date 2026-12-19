@@ -3,8 +3,8 @@ using NaughtyAttributes;
 
 public class PlayerController : MonoBehaviour
 {
-    [SerializeField, BoxGroup("References"), Required] private Rigidbody rb;
-    [SerializeField, BoxGroup("References"), Required] private InputManager input;
+    [SerializeField, BoxGroup("Elements"), Required] private Rigidbody rb;
+    private InputManager _inputs;
     private Camera _camera;
    
     
@@ -20,8 +20,8 @@ public class PlayerController : MonoBehaviour
     private void Start()
     {
         if (!rb) rb = GetComponent<Rigidbody>();
-        if (!input) input = InputManager.Instance;
-        _lastMousePosition = input.AimPointInput();
+        if (!_inputs) _inputs = InputManager.Instance;
+        _lastMousePosition = _inputs.AimPointInput();
         _camera = Camera.main;
     }
 
@@ -29,7 +29,7 @@ public class PlayerController : MonoBehaviour
     {
         Rotation();
         
-        if (input.SprintInput())
+        if (_inputs.SprintInput())
         {
             SprintMovement();
         }
@@ -41,7 +41,7 @@ public class PlayerController : MonoBehaviour
 
     private void Movement()
     {
-        Vector3 diraction = new Vector3(input.MoveInput().x , 0 , input.MoveInput().y);
+        Vector3 diraction = new Vector3(_inputs.MoveInput().x , 0 , _inputs.MoveInput().y);
         
         diraction = diraction.normalized;
         
@@ -55,8 +55,8 @@ public class PlayerController : MonoBehaviour
     
     private void Rotation()
     {
-        Vector2 aim = input.AimDirectionInput();
-        Vector2 mousePosition = input.AimPointInput();
+        Vector2 aim = _inputs.AimDirectionInput();
+        Vector2 mousePosition = _inputs.AimPointInput();
 
         // -------------------------
         // GAMEPAD

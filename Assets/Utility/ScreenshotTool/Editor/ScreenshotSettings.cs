@@ -39,5 +39,19 @@ namespace ScreenshotTool
             get => EditorPrefs.GetString(Prefix + "CustomName", "");
             set => EditorPrefs.SetString(Prefix + "CustomName", value);
         }
+
+        // Draw the game UI (Canvas) in the screenshot.
+        public static bool IncludeUI
+        {
+            get => EditorPrefs.GetBool(Prefix + "IncludeUI", true);
+            set => EditorPrefs.SetBool(Prefix + "IncludeUI", value);
+        }
+
+        // Apply the URP Volume effects (Bloom, Color Adjustments, ...) in the screenshot.
+        public static bool IncludePostProcessing
+        {
+            get => EditorPrefs.GetBool(Prefix + "IncludePostProcessing", true);
+            set => EditorPrefs.SetBool(Prefix + "IncludePostProcessing", value);
+        }
     }
 }

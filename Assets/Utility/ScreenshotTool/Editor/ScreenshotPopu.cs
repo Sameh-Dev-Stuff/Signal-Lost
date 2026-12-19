@@ -18,6 +18,12 @@ namespace ScreenshotTool
         const float SeparatorWidth = 14f;
         const string NameFieldName = "ScreenshotNameField";
 
+        static readonly GUIContent UiToggleContent =
+            new GUIContent("UI", "Draw the game UI (Canvas) in the screenshot.");
+
+        static readonly GUIContent PostProcessingToggleContent =
+            new GUIContent("Post Processing", "Apply the URP Volume effects (Bloom, Color Adjustments, ...) in the screenshot.");
+
         string outputText;
         string fileText;
 
@@ -35,9 +41,9 @@ namespace ScreenshotTool
 
         public override Vector2 GetWindowSize()
         {
-            // Rows: Size, Name (always) + Custom size (only when "Custom" is selected).
+            // Rows: Size, Name, UI, Post Processing (always) + Custom size (only when "Custom" is selected).
             float height = Padding + TitleHeight + SectionGap
-                         + RowHeight + Gap + RowHeight;
+                         + RowHeight + Gap + RowHeight + Gap + RowHeight + Gap + RowHeight;
 
             if (ScreenshotSettings.Preset == ResolutionPreset.Custom)
                 height += Gap + RowHeight;
@@ -72,6 +78,14 @@ namespace ScreenshotTool
 
             y += Gap;
             DrawNameRow(new Rect(x, y, width, RowHeight));
+            y += RowHeight + Gap;
+
+            DrawToggleRow(new Rect(x, y, width, RowHeight), "Include", UiToggleContent,
+                ScreenshotSettings.IncludeUI, value => ScreenshotSettings.IncludeUI = value);
+            y += RowHeight + Gap;
+
+            DrawToggleRow(new Rect(x, y, width, RowHeight), "", PostProcessingToggleContent,
+                ScreenshotSettings.IncludePostProcessing, value => ScreenshotSettings.IncludePostProcessing = value);
             y += RowHeight + SectionGap;
 
             GUI.Label(new Rect(x, y, width, InfoHeight), outputText, infoStyle);
@@ -138,6 +152,20 @@ namespace ScreenshotTool
                 GUI.Label(fieldRect, "Project name (default)", hintStyle);
         }
 
+        void DrawToggleRow(Rect row, string rowLabel, GUIContent toggleContent, bool value, System.Action<bool> onChanged)
+        {
+            SplitRow(row, out Rect labelRect, out Rect fieldRect);
+            GUI.Label(labelRect, rowLabel, labelStyle);
+
+            EditorGUI.BeginChangeCheck();
+            bool newValue = EditorGUI.ToggleLeft(fieldRect, toggleContent, value);
+            if (EditorGUI.EndChangeCheck())
+            {
+                onChanged(newValue);
+                RefreshInfo();
+            }
+        }
+
         void DrawButtons(Rect row)
         {
             float spacing = 4f;
@@ -164,8 +192,10 @@ namespace ScreenshotTool
         void RefreshInfo()
         {
             Vector2Int size = ScreenshotCapture.GetTargetSize();
+            string ui = ScreenshotSettings.IncludeUI ? "UI" : "no UI";
+            string postProcessing = ScreenshotSettings.IncludePostProcessing ? "Post FX" : "no Post FX";
 
-            outputText = $"Output: {size.x} x {size.y} px  -  Game View";
+            outputText = $"Output: {size.x} x {size.y} px  -  {ui}, {postProcessing}";
             fileText = "Next file: " + ScreenshotCapture.GetNextFileName();
         }
 

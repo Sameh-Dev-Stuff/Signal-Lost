@@ -55,57 +55,23 @@ public class PlayerController : MonoBehaviour
     
     private void Rotation()
     {
-        Vector2 aim = _inputs.AimDirectionInput();
-        Vector2 mousePosition = _inputs.AimPointInput();
-
-        // -------------------------
-        // GAMEPAD
-        // -------------------------
+        Ray ray = _camera.ScreenPointToRay(UiManager.Instance.CrosshairPosition());
         
-        if (aim.sqrMagnitude > 0.1f)
+        if (Physics.Raycast(ray, out RaycastHit hitInfo,Mathf.Infinity ,groundMask))
         {
-            _isGamepadAiming = true;
-            
-            Vector3 dir = new Vector3(aim.x, 0, aim.y);
-            
-            Quaternion targetRotation = Quaternion.LookRotation(dir);
-
-            Quaternion newRotation = Quaternion.Slerp(rb.rotation, targetRotation, rotationSpeed * Time.fixedDeltaTime);
-                    
-            rb.MoveRotation(newRotation);
-            
-            return;
-        }
-
-        // -------------------------
-        // MOUSE
-        // -------------------------
-        
-        if (mousePosition != _lastMousePosition)
-        {
-            _isGamepadAiming = false;
-            _lastMousePosition = mousePosition;
-        }
-
-        if (_isGamepadAiming == false)
-        {
-            Ray ray = _camera.ScreenPointToRay(mousePosition);
-        
-            if (Physics.Raycast(ray, out RaycastHit hitInfo,Mathf.Infinity ,groundMask))
-            {
-                Vector3 dir = hitInfo.point - transform.position;
+            Vector3 dir = hitInfo.point - transform.position;
                 
-                dir.y = 0;
+            dir.y = 0;
 
-                if (dir.sqrMagnitude > 0.1)
-                {
-                    Quaternion targetRotation = Quaternion.LookRotation(dir);
+            if (dir.sqrMagnitude > 0.1)
+            {
+                Quaternion targetRotation = Quaternion.LookRotation(dir);
 
-                    Quaternion newRotation = Quaternion.Slerp(rb.rotation, targetRotation, rotationSpeed * Time.fixedDeltaTime);
+                Quaternion newRotation = Quaternion.Slerp(rb.rotation, targetRotation, rotationSpeed * Time.fixedDeltaTime);
                     
-                    rb.MoveRotation(newRotation);
-                }
+                rb.MoveRotation(newRotation);
             }
         }
+        
     }
 }

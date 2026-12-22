@@ -1,7 +1,5 @@
-using System;
 using UnityEngine;
 using NaughtyAttributes;
-using UnityEngine.Serialization;
 
 public class PlayerAnimation : MonoBehaviour
 {

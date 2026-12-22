@@ -114,10 +114,7 @@ public class InputManager : MonoBehaviour
     {
         _playerMap.Disable();
         _uiMap.Enable();
-        print("UI");
-
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible   = true;
+        print("UI Map");
     }
 
     //Enables Player map, disables UI map, locks cursor
@@ -125,10 +122,7 @@ public class InputManager : MonoBehaviour
     {
         _uiMap.Disable();
         _playerMap.Enable();
-        print("Player");
-
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible   = false;
+        print("Player Map");
     }
 
     //  Input reads

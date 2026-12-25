@@ -1,4 +1,5 @@
 using System;
+using NaughtyAttributes;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -84,10 +85,16 @@ public class UiManager : MonoBehaviour
     {
         _inputs.SwitchToUiActionMap();
     }
-    
+
+    public void SetCrosshair(RectTransform rectTransform)
+    {
+        crosshair = rectTransform;
+    }
     
     public Vector2 CrosshairPosition()
     {
+        if (crosshair == null) return Vector2.zero; 
+        
         Vector2 mousePos = _inputs.AimPointInput();
         Vector2 gamepadDir = _inputs.AimDirectionInput();
 
@@ -117,20 +124,5 @@ public class UiManager : MonoBehaviour
         }
 
         return _lastCrosshairPosition;
-    }
-
-    private void OnDrawGizmos()
-    {
-        if (Application.isPlaying == false)
-        {
-            return;
-        }
-        Gizmos.color = Color.red;
-        Ray ray = playerCamera.ScreenPointToRay(_inputs.AimPointInput());
-        if (Physics.Raycast(ray, out RaycastHit hitInfo,Mathf.Infinity ,groundMask))
-        {
-            
-            Gizmos.DrawSphere(hitInfo.point,0.2f);
-        }
     }
 }

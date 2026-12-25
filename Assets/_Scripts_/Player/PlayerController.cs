@@ -4,6 +4,8 @@ using NaughtyAttributes;
 public class PlayerController : MonoBehaviour
 {
     [SerializeField, BoxGroup("Elements"), Required] private Rigidbody rb;
+    [SerializeField, BoxGroup("Elements"), Required] private Transform firePoint;
+    private UiManager _uiManager;
     private InputManager _inputs;
     private Camera _camera;
    
@@ -13,15 +15,12 @@ public class PlayerController : MonoBehaviour
     [SerializeField, BoxGroup("Settings"), Range(0,10)] private float rotationSpeed = 10f;
     [SerializeField, BoxGroup("Settings")] private LayerMask groundMask;
     
-    private bool _isGamepadAiming;
-    private Vector2 _lastMousePosition;
-    private float _speed;
-
+    
     private void Start()
     {
         if (!rb) rb = GetComponent<Rigidbody>();
         if (!_inputs) _inputs = InputManager.Instance;
-        _lastMousePosition = _inputs.AimPointInput();
+        _uiManager = UiManager.Instance;
         _camera = Camera.main;
     }
 
@@ -55,11 +54,12 @@ public class PlayerController : MonoBehaviour
     
     private void Rotation()
     {
-        Ray ray = _camera.ScreenPointToRay(UiManager.Instance.CrosshairPosition());
+        Plane plane = new Plane(Vector3.up, firePoint.position);
+        Ray ray = _camera.ScreenPointToRay(_uiManager.CrosshairPosition());
         
-        if (Physics.Raycast(ray, out RaycastHit hitInfo,Mathf.Infinity ,groundMask))
+        if (plane.Raycast(ray, out float enter))
         {
-            Vector3 dir = hitInfo.point - transform.position;
+            Vector3 dir = ray.GetPoint(enter) - transform.position;
                 
             dir.y = 0;
 
@@ -72,6 +72,6 @@ public class PlayerController : MonoBehaviour
                 rb.MoveRotation(newRotation);
             }
         }
-        
+
     }
 }

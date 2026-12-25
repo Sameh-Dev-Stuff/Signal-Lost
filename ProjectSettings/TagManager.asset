@@ -5,6 +5,7 @@ TagManager:
   serializedVersion: 3
   tags:
   - Pick up
+  - Crosshair
   layers:
   - Default
   - TransparentFX
